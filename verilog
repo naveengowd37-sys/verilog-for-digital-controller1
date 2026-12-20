@@ -1,0 +1,74 @@
+// Module: digital_controller
+// Description: 4-State Finite State Machine (FSM) Digital Controller
+
+module digital_controller (
+    input  wire       clk,        // System clock
+    input  wire       rst,        // Active-high reset
+    input  wire       start,      // Start trigger signal
+    input  wire       data_valid, // Input data ready flag
+    output reg  [1:0] state_out,  // Current state indicator
+    output reg        busy,       // High while controller is active
+    output reg        done        // High when operation completes
+);
+
+    // State Encoding
+    localparam [1:0] IDLE    = 2'b00,
+                     LOAD    = 2'b01,
+                     PROCESS = 2'b10,
+                     DONE    = 2'b11;
+
+    reg [1:0] current_state, next_state;
+
+    // 1. Sequential State Register
+    always @(posedge clk or posedge rst) begin
+        if (rst)
+            current_state <= IDLE;
+        else
+            current_state <= next_state;
+    end
+
+    // 2. Combinational Next-State Logic
+    always @(*) begin
+        next_state = current_state;
+        case (current_state)
+            IDLE: begin
+                if (start)
+                    next_state = LOAD;
+            end
+            LOAD: begin
+                if (data_valid)
+                    next_state = PROCESS;
+            end
+            PROCESS: begin
+                next_state = DONE;
+            end
+            DONE: begin
+                next_state = IDLE;
+            end
+            default: next_state = IDLE;
+        endcase
+    end
+
+    // 3. Output Logic
+    always @(*) begin
+        state_out = current_state;
+        busy      = 1'b0;
+        done      = 1'b0;
+
+        case (current_state)
+            IDLE: begin
+                busy = 1'b0;
+                done = 1'b0;
+            end
+            LOAD, PROCESS: begin
+                busy = 1'b1;
+                done = 1'b0;
+            end
+            DONE: begin
+                busy = 1'b0;
+                done = 1'b1;
+            end
+        endcase
+    end
+
+endmodule
